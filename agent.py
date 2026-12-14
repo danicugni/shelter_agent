@@ -262,6 +262,53 @@ def answer(client, question: str, df: pd.DataFrame, make_model=None) -> str:
     return "\n\n".join(p for p in parts if p)
 
 
+
+class LocalAnthropic:
+    """Minimal Anthropic-compatible client for local models (Ollama)."""
+    def __init__(self, base_url: str = "http://localhost:11434", model_name: str = "phi3:medium"):
+        self.base_url = base_url
+        self.model_name = model_name
+
+    def local_response(question: str, facts: str) -> str:
+        import requests
+        payload = {
+            "model": self.model_name,
+            "messages": [{"role": "user", "content": f"Question: {question}\n\nFacts:\n{facts}"}],
+            "stream": False,
+        }
+        try:
+            response = requests.post(
+                f"{self.base_url}/api/chat",
+                json=payload,
+            )
+            response.raise_for_status()
+            return response.json()["message"]["content"]
+        except Exception as e:
+            return f"Local model error: {e}"
+
+    def local_response_stream(question: str, facts: str) -> str:
+        import requests
+        payload = {
+            "model": self.model_name,
+            "messages": [{"role": "user", "content": f"Question: {question}\n\nFacts:\n{facts}"}],
+            "stream": True,
+        }
+        response = requests.post(
+            f"{self.base_url}/api/chat",
+            json=payload,
+            stream=True,
+        )
+        tokens = []
+        for line in response.iter_lines():
+            if line:
+                try:
+                    data = json.loads(line)
+                    token = data.get("message", {}).get("content", "")
+                    tokens.append(token)
+                except:
+                    pass
+        return "".join(tokens)
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Ask a question about a table.")
     parser.add_argument("csv")
