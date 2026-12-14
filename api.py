@@ -7,6 +7,7 @@ import secrets
 from pathlib import Path
 
 import pandas as pd
+from anthropic import Anthropic as _Anthropic
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.exceptions import RequestValidationError
@@ -16,8 +17,7 @@ from agent import answer, run
 from prepare_data import URL, build
 from config import AGENT_MODEL, LOCAL_BASE_URL, LOCAL_MODEL_NAME, MAX_BYTES, MAX_QUESTION, APP_PASSWORD_CHECK
 
-# Make Anthropic available for testing/backward-compatibility
-from anthropic import Anthropic as _Anthropic
+# Make Anthropic available at module level for testing/backward-compatibility
 Anthropic = _Anthropic
 
 ROOT = Path(__file__).parent
