@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Shelter Agent: who will still be waiting next month?
 
 An LLM agent for Advent of TabPFN-4, door 10. Ask a question about a table; it decides
@@ -79,3 +80,6 @@ Data: City of Long Beach, via [TidyTuesday](https://github.com/rfordatascience/t
 3. The prediction question: show the backtest, the ranking and the drivers.
 4. The vague question: the agent asks instead of guessing.
 5. Run `score.py`: what really happened to those animals.
+=======
+# shelter_agent
+>>>>>>> 4511f27ede4b680f3be7704ce43f173beb499cb7
