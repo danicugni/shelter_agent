@@ -46,22 +46,25 @@ def index():
 @app.post("/api/ask")
 def ask(
     question: str = Form(..., max_length=MAX_QUESTION),
-    file: UploadFile | None = File(None),
+    csv_file: UploadFile | None = File(None),
     x_app_password: str = Header(""),
 ):
     password = os.getenv("APP_PASSWORD", "")
     if password and not secrets.compare_digest(x_app_password.encode(), password.encode()):
         raise HTTPException(401, "Wrong password.")
-    if file is None:
-        df = demo_table()
-    else:
-        raw = file.file.read(MAX_BYTES + 1)
+    
+    # Load data: use uploaded CSV if provided, otherwise default
+    if csv_file is not None:
+        raw = csv_file.file.read(MAX_BYTES + 1)
         if len(raw) > MAX_BYTES:
             raise HTTPException(413, "The CSV is larger than 5 MB.")
         try:
             df = pd.read_csv(io.BytesIO(raw))
         except (ValueError, UnicodeDecodeError):
             raise HTTPException(400, "This file is not a readable CSV.")
+    else:
+        df = demo_table()
+    
     try:
         if AGENT_MODEL == "local":
             from agent import LocalAnthropic

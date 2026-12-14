@@ -19,18 +19,21 @@
         button { padding: 0 1rem; background: var(--accent); color: white; border: none; border-radius: 20px; cursor: pointer; font-size: 0.9rem; }
         button:disabled { opacity: 0.5; cursor: not-allowed; }
         .badge { display: inline-block; padding: 0.2rem 0.4rem; background: var(--warning); color: #000; font-size: 0.7rem; font-weight: bold; margin-left: 0.5rem; }
+        .file-info { margin-top: 0.5rem; font-size: 0.8rem; color: #666; }
         #question { min-width: 250px; }
     </style>
 </head>
 <body>
     <div class="container">
         <h2>🐾 Shelter Agent</h2>
-        <p style="color: #666; font-size: 0.9rem; margin-bottom: 1rem;">Un agente LLM che pianifica e prevede quali animali rimarranno in attesa più di 30 giorni.</h2>
+        <p style="color: #666; font-size: 0.9rem; margin-bottom: 1rem;">Un agente LLM che pianifica e prevede quali animali rimarranno in attesa più di 30 giorni.</p>
         <div class="chat-box" id="chatBox">
-            <div class="message assistant benvenuto">Ciao! Sono l'Shelter Agent, un modello linguistico addestrato per aiutarti a scoprire quali animali potrebbero aspettare più di 30 giorni in rifugio. Fai la tua domanda qui sotto!</div>
+            <div class="message assistant benvenuto">Ciao! Sono l'Shelter Agent. Carica un file CSV con i dati degli animali o usa i dati di default. Fai la tua domanda qui sotto!</div>
         </div>
         <div class="input-area">
             <input type="text" id="question" placeholder="Es: Quali cani sono probabili a restare più di 30 giorni?" maxlength="500">
+            <input type="file" id="csvFile" accept=".csv" style="display:none;">
+            <button onclick="browseCSV()">Sfoglia CSV</button>
             <button onclick="sendQuestion()" disabled>Invia</button>
         </div>
     </div>
@@ -56,20 +59,60 @@
             thinking.forEach(m => m.remove());
         }
 
+        function browseCSV() {
+            document.getElementById('csvFile').click();
+        }
+
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const text = e.target.result;
+                // Send the CSV content to the backend
+                const formData = new FormData();
+                formData.append('csv', file);
+                formData.append('question', document.getElementById('question').value.trim());
+                sendQuestionWithFile(formData);
+            };
+            reader.readAsText(file);
+        }
+
+        function sendQuestionEnter(e) {
+            if (e.key === 'Enter') {
+                sendQuestion();
+            }
+        }
+
         async function sendQuestion() {
             const input = document.getElementById('question');
             const q = input.value.trim();
-            if (!q || isThinking) return;
+            const csvFile = document.getElementById('csvFile').files[0];
+            
+            if (!q && !csvFile) {
+                alert('Inserisci una domanda o carica un file CSV');
+                return;
+            }
             
             isThinking = true;
             addMessage(null, false, true);
             input.disabled = true;
             input.value = '';
+            document.getElementById('csvFile').value = '';
+            
+            const formData = new FormData();
+            formData.append('question', q);
+            if (csvFile) {
+                formData.append('csv', csvFile);
+                // Show file info
+                const fileInfo = document.createElement('div');
+                fileInfo.className = 'file-info';
+                fileInfo.textContent = `File: ${csvFile.name} (${(csvFile.size/1024).toFixed(1)} KB)`;
+                document.querySelector('.input-area').appendChild(fileInfo);
+            }
             
             try {
-                const formData = new FormData();
-                formData.append('question', q);
-                
                 const response = await fetch('/api/ask', {
                     method: 'POST',
                     body: formData
@@ -83,6 +126,10 @@
                 const thinking = document.querySelectorAll('.thinking');
                 thinking.forEach(m => m.remove());
                 
+                // Remove file info
+                const fileInfo = document.querySelector('.file-info');
+                if (fileInfo) fileInfo.remove();
+                
                 if (data.kind === 'impossible' || data.kind === 'ambiguous') {
                     const badge = document.createElement('span');
                     badge.className = 'badge';
@@ -95,7 +142,6 @@
                     addMessage(data.text, false);
                     if (data.table && data.table.length > 0) {
                         addMessage('<strong>Risultati principali:</strong>', false);
-                        // Show first 3 rows as a simple table
                         const tableDiv = document.createElement('div');
                         tableDiv.style.marginTop = '0.5rem';
                         tableDiv.style.fontSize = '0.75rem';
@@ -117,7 +163,7 @@
             } catch (err) {
                 isThinking = false;
                 input.disabled = false;
-                addMessage('<strong>Errore</strong>: ' + (err.message || 'Unknown error'), false);
+                addMessage('<strong>Errore</strong>: ' + err.message, false);
             }
         }
 
@@ -127,7 +173,7 @@
             }
         }
 
-        // Invio con Invio o tasto invio
+        // Invio con Invio
         document.getElementById('question').addEventListener('keypress', sendQuestionEnter);
     </script>
 </body>
